@@ -10,6 +10,8 @@
 	import { PATHS_HIT_LAYER, pathTooltip, type PathProps } from '#lib/map/paths.ts';
 	import { mapState, type StyleName } from '#lib/map/state.svelte.ts';
 	import { loadStyle } from '#lib/map/style.ts';
+	import { builder } from '#lib/route/builder.svelte.ts';
+	import { addRouteLayers, attachRouteInteractions, drawCursor, drawImported, drawRoute, WaypointMarkers } from '#lib/route/layer.ts';
 
 	setWorkerUrl(workerUrl);
 
@@ -19,7 +21,9 @@
 	async function applyStyle(map: MlMap, name: StyleName) {
 		mapState.status = `Loading ${name} style…`;
 		try {
-			map.setStyle(await loadStyle(name), { diff: false });
+			const style = await loadStyle(name);
+			mapState.baseMapMissing = style.name === 'fallback';
+			map.setStyle(style, { diff: false });
 		} catch (e) {
 			mapState.status = `Could not load the ${name} style: ${(e as Error).message}`;
 		}
@@ -54,13 +58,17 @@
 		map.addControl(
 			new AttributionControl({
 				compact: true,
-				customAttribution: 'Paths © OpenStreetMap contributors · Relief: OS Terrain 50 · NNRs: Natural England / NatureScot / NRW · OGL v3'
+				customAttribution: 'Paths © OpenStreetMap contributors · Relief: OS Terrain 50 · NNRs: NE / NatureScot / NRW (OGL v3)'
 			}),
 			'bottom-right'
 		);
 
+		const markers = new WaypointMarkers(map);
+		const detach = attachRouteInteractions(map);
 		map.on('style.load', async () => {
 			await addOverlays(map);
+			if (!map.getLayer('route-line')) addRouteLayers(map);
+			drawCursor(map);
 			for (const k of Object.keys(mapState.poiConfig)) {
 				const id = poiLayerId(k);
 				map.on('mouseenter', id, () => (map.getCanvas().style.cursor = 'pointer'));
@@ -69,7 +77,9 @@
 			mapState.status = '';
 		});
 
+		// feature popups belong to explore mode; in build mode a click places a waypoint
 		map.on('click', (e) => {
+			if (builder.mode !== 'explore') return;
 			const f = map.queryRenderedFeatures(e.point, { layers: popupLayers(map) })[0];
 			if (f) new Popup({ maxWidth: '320px' }).setLngLat(e.lngLat).setDOMContent(popupContent(f.properties)).addTo(map);
 		});
@@ -128,12 +138,30 @@
 		ro.observe(el);
 
 		mapState.map = map;
-		fetch('/tiles/zoomstack.json').then((r) => {
-			if (!r.ok) mapState.status = 'OS Zoomstack tiles not found — check zoomstack_mbtiles in config.toml.';
-		});
+		// handle for the end-to-end tests and for poking at things from the console
+		(window as unknown as Record<string, unknown>).__gravel = { map, builder, mapState };
 		let current = mapState.style;
 		applyStyle(map, current);
 		const stop = $effect.root(() => {
+			$effect(() => {
+				drawRoute(map, builder.route);
+				void builder.waypoints;
+				void builder.lone;
+				void builder.mode;
+				markers.sync();
+			});
+			$effect(() => {
+				void builder.hoverDist;
+				drawCursor(map);
+			});
+			$effect(() => {
+				void builder.imported;
+				drawImported(map);
+			});
+			$effect(() => {
+				// the route stays visible in explore mode but cannot be edited there
+				map.getCanvas().classList.toggle('building', builder.mode === 'build' && builder.routingAvailable);
+			});
 			$effect(() => {
 				const next = mapState.style;
 				if (next !== current) {
@@ -145,6 +173,8 @@
 
 		return () => {
 			stop();
+			detach();
+			markers.destroy();
 			clearTimeout(timer);
 			ro.disconnect();
 			mapState.map = null;
@@ -160,5 +190,8 @@
 		position: absolute;
 		inset: 0;
 		background: #cfe3f0;
+	}
+	.map :global(canvas.building) {
+		cursor: crosshair;
 	}
 </style>

@@ -114,6 +114,7 @@ async fn main() -> anyhow::Result<()> {
             let live = Arc::new(engine::Live {
                 engine: std::sync::RwLock::new(Arc::new(built)),
                 reload_error: std::sync::RwLock::new(None),
+                generation: Default::default(),
             });
             engine::watch(live.clone(), g.clone(), cfg.paths.profiles_dir.clone());
             (Some(Arc::new(routing::Router::new(g))), Some(live))
@@ -218,6 +219,7 @@ async fn health(State(app): State<AppState>) -> Json<Value> {
         "dem": app.dem.is_some(),
         "graph": app.router.is_some(),
         "profile_error": app.live.as_ref().and_then(|l| l.reload_error.read().ok()?.clone()),
+        "profiles_generation": app.live.as_ref().map(|l| l.generation.load(std::sync::atomic::Ordering::Relaxed)),
     }))
 }
 

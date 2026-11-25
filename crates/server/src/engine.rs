@@ -60,6 +60,8 @@ fn fingerprint(dir: &Path) -> Fingerprint {
 pub struct Live {
     pub engine: RwLock<Arc<Engine>>,
     pub reload_error: RwLock<Option<String>>,
+    /// Bumped on every successful reload so the frontend knows to re-route.
+    pub generation: std::sync::atomic::AtomicU64,
 }
 
 impl Live {
@@ -89,6 +91,7 @@ pub fn watch(live: Arc<Live>, graph: Arc<Graph>, dir: PathBuf) {
                     let ids: Vec<_> = engine.tables.keys().cloned().collect();
                     *live.engine.write().unwrap_or_else(|e| e.into_inner()) = Arc::new(engine);
                     *live.reload_error.write().unwrap_or_else(|e| e.into_inner()) = None;
+                    live.generation.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     tracing::info!(
                         "profiles reloaded in {:.2}s: {}",
                         started.elapsed().as_secs_f64(),
@@ -96,8 +99,8 @@ pub fn watch(live: Arc<Live>, graph: Arc<Graph>, dir: PathBuf) {
                     );
                 }
                 Ok(Err(e)) => {
-                    tracing::warn!("profile reload failed, keeping the previous profiles: {e:#}");
-                    *live.reload_error.write().unwrap_or_else(|e| e.into_inner()) = Some(format!("{e:#}"));
+                    tracing::warn!("profile reload failed, keeping the previous profiles: {e}");
+                    *live.reload_error.write().unwrap_or_else(|e| e.into_inner()) = Some(e.to_string());
                 }
                 Err(e) => tracing::error!("profile reload task failed: {e}"),
             }

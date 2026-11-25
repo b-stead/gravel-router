@@ -54,3 +54,42 @@ Format: `date — decision — why — alternatives considered`.
 - 2026-11-25 — `POST /api/route` returns a GeoJSON Feature: LineString `[lon, lat, elevation]` with the stats as `properties` (plus `waypoints` as snapped, and `edge_ids` for drag-to-reroute) — the response is directly usable as GeoJSON for copy/export.
 - 2026-11-25 — Profiles and `legal.toml` are hot-reloaded by polling the directory once a second (mtime + size) and rebuilding off-thread (~0.7 s for GB); a file that fails to parse keeps the previous set and is reported by `/api/health` — alternative: the `notify` crate (another dependency for one directory).
 - 2026-11-25 — GPX contains a `<rte>` of the clicked waypoints and a `<trk>` with `<ele>`; validated against the GPX 1.1 XSD in tests via `xmllint`.
+
+## M3 — route builder
+
+- 2026-11-25 — Every edit re-sends the whole waypoint list to `/api/route` rather than re-routing one leg and stitching on the client — a full multi-leg route costs a few milliseconds per leg, and one authoritative response keeps stats, segments and warnings consistent. Legs are still searched independently, so untouched legs come back identical — alternative: per-leg requests with a client-side merge of breakdowns and warnings.
+- 2026-11-25 — While dragging, one preview request is in flight at a time and the latest pointer position always wins; the elevation profile is only fetched when the drag ends.
+- 2026-11-25 — An edit that cannot be routed (a click more than 300 m from anything usable, or onto a disconnected fragment) is rolled back with a message instead of leaving a broken route on screen.
+- 2026-11-25 — Route line colours: allowed = the accent orange `#ff5a1f`, uncertain = yellow `#f5c400`, not rideable = grey — the paths layer's amber for "uncertain" is too close to the accent to read on a line that is itself orange.
+- 2026-11-25 — "Avoid this edge" is exposed as right-click on the route line; the blacklist lasts for the editing session and is not stored with a saved route (edge ids change on every import).
+- 2026-11-25 — A saved route opens exactly as saved (stored geometry and stats) and is only re-routed once edited — so it survives restarts, re-imports and profile changes unchanged.
+- 2026-11-25 — Feature popups (reserves, POIs) open in Explore mode only; in Build mode a click always places a waypoint — otherwise POI-dense areas make it impossible to click a start point.
+- 2026-11-25 — The elevation chart uses `/api/elevation/line` (25 m samples) rather than the route's own vertices — long straight edges have few vertices and would flatten the profile. It always shows at least 60 m of vertical range so flat routes do not look alpine.
+- 2026-11-25 — Estimated time is distance ÷ the user's average speed (remembered in the browser), with no climbing model — the spec asks for a user-set average, and a rider's own average already reflects their terrain.
+- 2026-11-25 — When the OS Zoomstack assets are missing the map falls back to a plain background and says so — this is what lets the end-to-end tests run in CI, which has neither the base map nor the DEM.
+- 2026-11-25 — `window.__gravel` exposes the map and the builder store — used by the Playwright tests to assert on map state; harmless in a local single-user app.
+
+## M4 — explore and polish
+
+- 2026-11-25 — Explore mode keeps the Layers control floating on the map and puts the large legend and the "only unpaved + rideable" filter in the side panel; that filter also hides ways you may not ride.
+- 2026-11-25 — The UI follows the system light/dark setting through CSS variables; the base map starts as Night in dark mode and Outdoor otherwise, and an explicit choice in the Layers panel is remembered.
+- 2026-11-25 — The frontend polls `/api/health` every 2 s for a profiles generation counter and re-routes when it changes, so editing a profile or `legal.toml` visibly updates the route on screen.
+- 2026-11-25 — `scripts/dev.sh` builds what is stale (DEM grid, binaries, import, frontend) and serves; `--watch` adds Vite, `--import` forces a re-import. The server must be restarted after an import to pick up the new graph and tiles.
+- 2026-11-25 — CI runs the Rust tests (including import + routing on the committed 5 MB Surrey Hills fixture) and the Playwright suite against a server started on that fixture.
+
+## Measured against the spec's targets (M4 Pro, 48 GB)
+
+| Target | Result |
+|---|---|
+| GB import < 30 min | 20.5 s, peak 8.3 GB RSS |
+| `graph.bin` < 1.5 GB | 1.32 GB |
+| Graph loads < 2 s | mmap is instant; legal verdicts + three cost tables build in 0.45–0.7 s |
+| Routing ≤ 8 GB RAM | cost tables ~360 MB, ~145 MB of scratch per concurrent search |
+| 100 km Chilterns leg < 2 s warm | ~40 ms warm, ~150 ms cold |
+| Route ascent within 5% of the DEM | identical (both use the same sampler) |
+| E&W bridleway km "tens of thousands" | 38,400 km |
+
+## Not verified by the agent
+
+- Opening an exported GPX in Garmin Connect and Strava (the file validates against the GPX 1.1 schema, and distance/elevation match the app, but the upload itself needs a person).
+- The visual match with the old poster viewer was checked from side-by-side screenshots at three zooms, not by eye on a real display.

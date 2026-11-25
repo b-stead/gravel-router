@@ -1,14 +1,21 @@
 <script lang="ts">
 	import { setOverlay, setPoi } from '#lib/map/overlays.ts';
-	import { mapState, OVERLAYS, STYLE_NAMES, type OverlayId } from '#lib/map/state.svelte.ts';
+	import { mapState, OVERLAYS, rememberStyle, STYLE_NAMES, type OverlayId } from '#lib/map/state.svelte.ts';
+
+	import Legend from './Legend.svelte';
 
 	const overlayIds = Object.keys(OVERLAYS) as OverlayId[];
+	let { showLegend = true }: { showLegend?: boolean } = $props();
+	let open = $state(false);
 </script>
 
 <div class="layers panel">
+	<button class="toggle" onclick={() => (open = !open)} aria-expanded={open}>Layers <span>{open ? '▴' : '▾'}</span></button>
+	{#if open}
+	<div class="body">
 	<h4>Base map</h4>
 	{#each STYLE_NAMES as name (name)}
-		<label><input type="radio" name="style" value={name} bind:group={mapState.style} /> {name}</label>
+		<label><input type="radio" name="style" value={name} bind:group={mapState.style} onchange={() => rememberStyle(name)} /> {name}</label>
 	{/each}
 
 	<h4>Overlays</h4>
@@ -31,14 +38,36 @@
 			</label>
 		{/each}
 	{/if}
+	{#if showLegend && mapState.hasPaths && mapState.overlays.paths}
+		<h4>Paths</h4>
+		<Legend />
+	{/if}
+	</div>
+	{/if}
 </div>
 
 <style>
 	.layers {
-		padding: 10px 12px;
-		min-width: 200px;
 		max-height: calc(100vh - 40px);
 		overflow: auto;
+	}
+	.toggle {
+		display: flex;
+		gap: 8px;
+		justify-content: space-between;
+		width: 100%;
+		padding: 7px 12px;
+		border: 0;
+		background: none;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.toggle span {
+		color: var(--fg-muted);
+	}
+	.body {
+		padding: 2px 12px 10px;
+		min-width: 230px;
 	}
 	h4 {
 		margin: 8px 0 4px;
@@ -46,9 +75,6 @@
 		text-transform: uppercase;
 		letter-spacing: 0.05em;
 		color: var(--fg-muted);
-	}
-	h4:first-child {
-		margin-top: 0;
 	}
 	label {
 		display: flex;

@@ -32,9 +32,24 @@ export interface Cursor {
 	gridRef: string;
 }
 
+const STYLE_KEY = 'gravel-router.base-style';
+
+function initialStyle(): StyleName {
+	if (typeof localStorage !== 'undefined') {
+		const saved = localStorage.getItem(STYLE_KEY) as StyleName | null;
+		if (saved && STYLE_NAMES.includes(saved)) return saved;
+	}
+	return typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'Night' : 'Outdoor';
+}
+
+/** Remember an explicit base-map choice; until one is made the map follows the system theme. */
+export function rememberStyle(name: StyleName) {
+	localStorage.setItem(STYLE_KEY, name);
+}
+
 class MapState {
 	map = $state.raw<MlMap | null>(null);
-	style = $state<StyleName>('Outdoor');
+	style = $state<StyleName>(initialStyle());
 	overlays = $state<Record<OverlayId, boolean>>(
 		Object.fromEntries(Object.entries(OVERLAYS).map(([k, v]) => [k, v[2]])) as Record<OverlayId, boolean>
 	);
@@ -45,6 +60,8 @@ class MapState {
 	cursor = $state.raw<Cursor | null>(null);
 	elevation = $state<number | null>(null);
 	zoom = $state(0);
+	/** True when the OS Zoomstack assets are not installed and a plain background is shown instead. */
+	baseMapMissing = $state(false);
 	/** False until a paths tileset exists (i.e. before the first import). */
 	hasPaths = $state(false);
 	/** Explore filter: show only ways that are rideable and unsealed. */
