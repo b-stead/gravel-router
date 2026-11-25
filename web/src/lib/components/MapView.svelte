@@ -7,6 +7,7 @@
 	import { elevationAt } from '#lib/api.ts';
 	import { gridRef, wgs84ToBng } from '#lib/map/bng.ts';
 	import { addOverlays, poiLayerId, popupLayers } from '#lib/map/overlays.ts';
+	import { PATHS_HIT_LAYER, pathTooltip, type PathProps } from '#lib/map/paths.ts';
 	import { mapState, type StyleName } from '#lib/map/state.svelte.ts';
 	import { loadStyle } from '#lib/map/style.ts';
 
@@ -73,6 +74,28 @@
 			if (f) new Popup({ maxWidth: '320px' }).setLngLat(e.lngLat).setDOMContent(popupContent(f.properties)).addTo(map);
 		});
 
+		// hover tooltip for the paths layer
+		const tip = new Popup({ closeButton: false, closeOnClick: false, offset: 12, maxWidth: '300px', className: 'path-popup' });
+		let tipFor: unknown = null;
+		map.on('mousemove', (e) => {
+			if (mapState.tooltipsSuppressed || !map.getLayer(PATHS_HIT_LAYER) || map.getZoom() < 11) {
+				tip.remove();
+				tipFor = null;
+				return;
+			}
+			const f = map.queryRenderedFeatures(e.point, { layers: [PATHS_HIT_LAYER] })[0];
+			if (!f) {
+				tip.remove();
+				tipFor = null;
+				return;
+			}
+			if (f.id !== tipFor) {
+				tipFor = f.id;
+				tip.setDOMContent(pathTooltip(f.properties as PathProps));
+			}
+			tip.setLngLat(e.lngLat).addTo(map);
+		});
+
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		let pending: AbortController | undefined;
 		map.on('mousemove', (ev) => {
@@ -91,6 +114,8 @@
 			}, 250);
 		});
 		map.on('mouseout', () => {
+			tip.remove();
+			tipFor = null;
 			clearTimeout(timer);
 			mapState.cursor = null;
 			mapState.elevation = null;

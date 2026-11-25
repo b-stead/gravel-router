@@ -3,4 +3,5 @@
 # generated data (graph, tiles, DEM grid, routes DB, OSM extract)
 /data/*
 !/data/.gitkeep
+!/data/countries.geojson
 /config.toml

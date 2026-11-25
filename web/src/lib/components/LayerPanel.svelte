@@ -13,7 +13,7 @@
 
 	<h4>Overlays</h4>
 	{#each overlayIds as id (id)}
-		<label>
+		<label class:missing={id === 'paths' && !mapState.hasPaths} title={id === 'paths' && !mapState.hasPaths ? 'Run osm-import to build the paths layer' : undefined}>
 			<input type="checkbox" checked={mapState.overlays[id]} onchange={(e) => setOverlay(id, e.currentTarget.checked)} />
 			<span class="sw" style:background={OVERLAYS[id][1]}></span>
 			{OVERLAYS[id][0]}
@@ -69,6 +69,9 @@
 	}
 	.sw.round {
 		border-radius: 50%;
+	}
+	.missing {
+		opacity: 0.5;
 	}
 	.count {
 		color: var(--fg-muted);

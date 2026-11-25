@@ -1,0 +1,108 @@
+# Legal / rideability rules for bicycles.
+#
+# Rules are tried top to bottom and the FIRST one whose `when` matches decides, so the order is the
+# precedence: explicit bicycle tags, then designation, then access, then the highway default.
+#
+# when     tag = "value" or ["a", "b"]; "" means the tag is absent, "*" means present with any value.
+#          All listed tags must match. Tags: highway, bicycle, designation, access, foot, footway, service.
+# verdict  `all`, or per country `england` / `wales` / `scotland` (a country key overrides `all`):
+#          "allowed" | "uncertain" | "no" | "dismount" (allowed on foot; costed by the profile)
+# reason   shown in the map tooltip and in route warnings.
+#
+# The server re-reads this file when it changes. Map colours are baked into paths.mbtiles, so
+# re-run osm-import to see changes on the map.
+
+[[rule]]
+reason = "steps"
+when = { highway = "steps" }
+all = "no"
+
+# ---- explicit bicycle tag ---------------------------------------------------------------------
+[[rule]]
+reason = "cycling prohibited (bicycle tag)"
+when = { bicycle = ["no", "private", "use_sidepath"] }
+all = "no"
+
+[[rule]]
+reason = "cyclists dismount"
+when = { bicycle = "dismount" }
+all = "dismount"
+
+[[rule]]
+reason = "cycling permitted (bicycle tag)"
+when = { bicycle = ["yes", "designated", "permissive", "destination"] }
+all = "allowed"
+
+# ---- pavements --------------------------------------------------------------------------------
+[[rule]]
+reason = "roadside pavement or pedestrian crossing"
+when = { highway = "footway", footway = ["sidewalk", "crossing"] }
+all = "no"
+
+# ---- recorded public rights of way ------------------------------------------------------------
+[[rule]]
+reason = "public bridleway or byway"
+when = { designation = ["public_bridleway", "restricted_byway", "byway_open_to_all_traffic"] }
+all = "allowed"
+
+[[rule]]
+reason = "public footpath"
+when = { designation = "public_footpath" }
+all = "no"
+scotland = "allowed"
+
+[[rule]]
+reason = "core path"
+when = { designation = "core_path" }
+all = "allowed"
+
+# ---- access -----------------------------------------------------------------------------------
+[[rule]]
+reason = "private / no access"
+when = { access = ["private", "no"] }
+all = "no"
+
+[[rule]]
+reason = "open access track or path"
+when = { highway = ["track", "path"], access = ["yes", "permissive", "designated"] }
+all = "allowed"
+
+[[rule]]
+reason = "restricted access (customers / agricultural / forestry)"
+when = { access = ["customers", "agricultural", "forestry"] }
+all = "uncertain"
+scotland = "allowed"
+
+# ---- highway defaults -------------------------------------------------------------------------
+[[rule]]
+reason = "bridleway or cycleway"
+when = { highway = ["bridleway", "cycleway"] }
+all = "allowed"
+
+[[rule]]
+reason = "footway (no cycling right in England & Wales)"
+when = { highway = "footway" }
+all = "no"
+scotland = "allowed"
+
+[[rule]]
+reason = "track of unrecorded status (may be private)"
+when = { highway = "track" }
+all = "uncertain"
+scotland = "allowed"
+
+[[rule]]
+reason = "path of unrecorded status"
+when = { highway = "path" }
+all = "uncertain"
+scotland = "allowed"
+
+[[rule]]
+reason = "driveway"
+when = { highway = "service", service = "driveway" }
+all = "uncertain"
+
+[[rule]]
+reason = "public road"
+when = { highway = ["unclassified", "tertiary", "secondary", "primary", "residential", "living_street", "service", "road", "byway", "trunk"] }
+all = "allowed"

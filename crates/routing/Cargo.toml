@@ -5,3 +5,14 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+bytemuck = "1.25.2"
+dem = { version = "0.1.0", path = "../dem" }
+graph = { version = "0.1.0", path = "../graph" }
+rayon = "1.12.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+thiserror = "2.0.21"
+toml = "1.2.3"
+
+[dev-dependencies]
+bytemuck = "1.25.2"

@@ -1,0 +1,11 @@
+name = "Direct"
+description = "Shortest legal route, ignoring surface, traffic and hills."
+
+[legal]
+uncertain = 1.0
+dismount = 1.0
+
+[hills]
+ascent_m_cost = 0.0
+max_gradient_pct = 100
+steep_factor = 1.0

@@ -40,14 +40,11 @@ pub struct Dem {
 impl Dem {
     pub fn open(bin: &Path) -> Result<Self, DemError> {
         let side = bin.with_extension("json");
-        let txt = std::fs::read_to_string(&side)
-            .map_err(|e| DemError::Io(side.display().to_string(), e))?;
-        let meta: DemMeta = serde_json::from_str(&txt)
-            .map_err(|e| DemError::Meta(side.display().to_string(), e))?;
+        let txt = std::fs::read_to_string(&side).map_err(|e| DemError::Io(side.display().to_string(), e))?;
+        let meta: DemMeta = serde_json::from_str(&txt).map_err(|e| DemError::Meta(side.display().to_string(), e))?;
         let file = File::open(bin).map_err(|e| DemError::Io(bin.display().to_string(), e))?;
         // SAFETY: the file is opened read-only and is not expected to change while the process runs.
-        let map =
-            unsafe { Mmap::map(&file) }.map_err(|e| DemError::Io(bin.display().to_string(), e))?;
+        let map = unsafe { Mmap::map(&file) }.map_err(|e| DemError::Io(bin.display().to_string(), e))?;
         let expected = (meta.cols * meta.rows * 4) as u64;
         if map.len() as u64 != expected {
             return Err(DemError::Size {
@@ -106,6 +103,79 @@ impl Dem {
         let (e, n) = bng::wgs84_to_bng(lon, lat);
         self.elevation(e, n)
     }
+
+    /// Walk a WGS84 `[lon, lat]` polyline, calling `f(distance_m, elevation)` at every vertex and at
+    /// intermediate points no more than `step_m` apart. Points off the grid are skipped.
+    pub fn sample_line(&self, pts: &[[f64; 2]], step_m: f64, mut f: impl FnMut(f64, f32)) {
+        let Some(first) = pts.first() else { return };
+        let mut prev = bng::wgs84_to_bng(first[0], first[1]);
+        let mut dist = 0.0;
+        if let Some(z) = self.elevation(prev.0, prev.1) {
+            f(0.0, z);
+        }
+        for p in &pts[1..] {
+            let next = bng::wgs84_to_bng(p[0], p[1]);
+            // The grid is conformal, so planar distance is within 0.05% of ground distance.
+            let len = (next.0 - prev.0).hypot(next.1 - prev.1);
+            let n = (len / step_m).ceil().max(1.0) as usize;
+            for i in 1..=n {
+                let t = i as f64 / n as f64;
+                let (e, nn) = (prev.0 + (next.0 - prev.0) * t, prev.1 + (next.1 - prev.1) * t);
+                if let Some(z) = self.elevation(e, nn) {
+                    f(dist + len * t, z);
+                }
+            }
+            dist += len;
+            prev = next;
+        }
+    }
+
+    /// Total metres climbed and descended along a polyline, sampled every `step_m`.
+    /// Rises and falls smaller than `hysteresis_m` are ignored (0 = count everything).
+    pub fn climb(&self, pts: &[[f64; 2]], step_m: f64, hysteresis_m: f32) -> (f32, f32) {
+        let mut acc = Climb::new(hysteresis_m);
+        self.sample_line(pts, step_m, |_, z| acc.push(z));
+        acc.totals()
+    }
+}
+
+/// Running ascent/descent with hysteresis: a reversal only counts once it exceeds the threshold,
+/// which stops DEM ripple along a contouring path from accumulating as climb.
+pub struct Climb {
+    hysteresis: f32,
+    anchor: Option<f32>,
+    ascent: f32,
+    descent: f32,
+}
+
+impl Climb {
+    pub fn new(hysteresis_m: f32) -> Self {
+        Self {
+            hysteresis: hysteresis_m,
+            anchor: None,
+            ascent: 0.0,
+            descent: 0.0,
+        }
+    }
+    pub fn push(&mut self, z: f32) {
+        match self.anchor {
+            None => self.anchor = Some(z),
+            Some(a) => {
+                let d = z - a;
+                if d.abs() >= self.hysteresis {
+                    if d > 0.0 {
+                        self.ascent += d;
+                    } else {
+                        self.descent -= d;
+                    }
+                    self.anchor = Some(z);
+                }
+            }
+        }
+    }
+    pub fn totals(&self) -> (f32, f32) {
+        (self.ascent, self.descent)
+    }
 }
 
 #[cfg(test)]
@@ -147,5 +217,17 @@ mod tests {
         // far outside
         assert_eq!(dem.elevation(0.0, 0.0), None);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn climb_respects_hysteresis() {
+        let series = [100.0, 101.0, 100.0, 101.0, 110.0, 109.5, 120.0, 90.0];
+        let total = |h| {
+            let mut c = Climb::new(h);
+            series.iter().for_each(|&z| c.push(z));
+            c.totals()
+        };
+        assert_eq!(total(0.0), (21.5, 31.5));
+        assert_eq!(total(2.0), (20.0, 30.0));
     }
 }

@@ -4,6 +4,7 @@
 import type { ExpressionSpecification, Map as MlMap } from 'maplibre-gl';
 import type GeoJSON from 'geojson';
 import { poiImage } from './icons';
+import { addPaths, setPathsVisible } from './paths';
 import { mapState, type OverlayId, type PoiConfig } from './state.svelte';
 
 type FC = GeoJSON.FeatureCollection;
@@ -60,6 +61,7 @@ function setVisible(map: MlMap, ids: string[], on: boolean) {
 }
 
 export function setOverlay(id: OverlayId, on: boolean) {
+	if (id === 'paths') return setPathsVisible(on);
 	mapState.overlays[id] = on;
 	if (mapState.map) setVisible(mapState.map, overlayLayerIds(id), on);
 }
@@ -178,6 +180,9 @@ export async function addOverlays(map: MlMap): Promise<void> {
 			paint: { 'line-color': '#5a5a5a', 'line-width': 2, 'line-dasharray': [4, 2] }
 		});
 	}
+	const hasPaths = await addPaths(map);
+	if (stale()) return;
+	mapState.hasPaths = hasPaths;
 	await addPois(map, stale);
 }
 

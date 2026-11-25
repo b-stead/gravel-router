@@ -60,11 +60,7 @@ fn from_cartesian(p: [f64; 3], el: &Ellipsoid) -> (f64, f64) {
 /// `sign` = 1.0 for WGS84 -> OSGB36, -1.0 for the (first-order) reverse.
 fn helmert(p: [f64; 3], sign: f64) -> [f64; 3] {
     let sec = std::f64::consts::PI / 648_000.0;
-    let (rx, ry, rz) = (
-        sign * RX_SEC * sec,
-        sign * RY_SEC * sec,
-        sign * RZ_SEC * sec,
-    );
+    let (rx, ry, rz) = (sign * RX_SEC * sec, sign * RY_SEC * sec, sign * RZ_SEC * sec);
     let s = 1.0 + sign * S_PPM * 1e-6;
     [
         sign * TX + s * p[0] - rz * p[1] + ry * p[2],
@@ -80,18 +76,14 @@ fn meridional_arc(lat: f64) -> f64 {
     let (d, s) = (lat - lat0, lat + lat0);
     AIRY.b
         * F0
-        * ((1.0 + n + 1.25 * n2 + 1.25 * n3) * d
-            - (3.0 * n + 3.0 * n2 + 2.625 * n3) * d.sin() * s.cos()
+        * ((1.0 + n + 1.25 * n2 + 1.25 * n3) * d - (3.0 * n + 3.0 * n2 + 2.625 * n3) * d.sin() * s.cos()
             + (1.875 * n2 + 1.875 * n3) * (2.0 * d).sin() * (2.0 * s).cos()
             - (35.0 / 24.0) * n3 * (3.0 * d).sin() * (3.0 * s).cos())
 }
 
 /// WGS84 longitude/latitude in degrees -> (easting, northing) in metres.
 pub fn wgs84_to_bng(lon: f64, lat: f64) -> (f64, f64) {
-    let p = helmert(
-        to_cartesian(lat.to_radians(), lon.to_radians(), &WGS84),
-        1.0,
-    );
+    let p = helmert(to_cartesian(lat.to_radians(), lon.to_radians(), &WGS84), 1.0);
     let (lat, lon) = from_cartesian(p, &AIRY);
 
     let e2 = 1.0 - (AIRY.b * AIRY.b) / (AIRY.a * AIRY.a);
@@ -142,8 +134,7 @@ pub fn bng_to_wgs84(easting: f64, northing: f64) -> (f64, f64) {
 
     let de = easting - E0;
     let lat_airy = lat - vii * de.powi(2) + viii * de.powi(4) - ix * de.powi(6);
-    let lon_airy =
-        LON0.to_radians() + x * de - xi * de.powi(3) + xii * de.powi(5) - xiia * de.powi(7);
+    let lon_airy = LON0.to_radians() + x * de - xi * de.powi(3) + xii * de.powi(5) - xiia * de.powi(7);
 
     let p = helmert(to_cartesian(lat_airy, lon_airy, &AIRY), -1.0);
     let (lat, lon) = from_cartesian(p, &WGS84);
@@ -156,10 +147,7 @@ pub fn grid_ref(easting: f64, northing: f64) -> String {
         return String::new();
     }
     const L: &[u8] = b"ABCDEFGHJKLMNOPQRSTUVWXYZ";
-    let (e100, n100) = (
-        (easting / 100_000.0) as usize,
-        (northing / 100_000.0) as usize,
-    );
+    let (e100, n100) = ((easting / 100_000.0) as usize, (northing / 100_000.0) as usize);
     let l1 = (19 - n100) - (19 - n100) % 5 + (e100 + 10) / 5;
     let l2 = (19 - n100) * 5 % 25 + e100 % 5;
     format!(
@@ -178,20 +166,8 @@ mod tests {
     // Reference values from pyproj (EPSG:4326 -> EPSG:27700, Helmert/towgs84 path differs from
     // OSTN15 by a few metres, hence the tolerance).
     const POINTS: &[(&str, f64, f64, f64, f64)] = &[
-        (
-            "Ben Nevis summit",
-            -5.003_508,
-            56.796_849,
-            216_677.2,
-            771_281.4,
-        ),
-        (
-            "Greenwich observatory",
-            -0.001_475,
-            51.477_928,
-            538_884.5,
-            177_334.6,
-        ),
+        ("Ben Nevis summit", -5.003_508, 56.796_849, 216_677.2, 771_281.4),
+        ("Greenwich observatory", -0.001_475, 51.477_928, 538_884.5, 177_334.6),
     ];
 
     #[test]

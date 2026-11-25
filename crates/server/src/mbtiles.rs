@@ -20,12 +20,8 @@ pub struct Mbtiles {
 
 impl Mbtiles {
     pub fn open(path: &Path) -> rusqlite::Result<Self> {
-        let open = || {
-            Connection::open_with_flags(
-                path,
-                OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-            )
-        };
+        let open =
+            || Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX);
         let first = open()?;
         let metadata = first
             .prepare("SELECT name, value FROM metadata")?
@@ -51,9 +47,8 @@ impl Mbtiles {
         let con = self.pool[self.next.fetch_add(1, Ordering::Relaxed) % POOL]
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        let mut stmt = con.prepare_cached(
-            "SELECT tile_data FROM tiles WHERE zoom_level=?1 AND tile_column=?2 AND tile_row=?3",
-        )?;
+        let mut stmt =
+            con.prepare_cached("SELECT tile_data FROM tiles WHERE zoom_level=?1 AND tile_column=?2 AND tile_row=?3")?;
         let data = stmt.query_row((z, x, row), |r| r.get(0)).optional()?;
         Ok(data)
     }

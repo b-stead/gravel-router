@@ -1,14 +1,11 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! Legal model, cost profiles and route search.
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+pub mod legal;
+pub mod profile;
+pub mod route;
+pub mod router;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub use legal::{LegalRules, Ruling, Verdict};
+pub use profile::Profile;
+pub use route::Route;
+pub use router::{CostTable, Legal, RouteError, Router, Snap};

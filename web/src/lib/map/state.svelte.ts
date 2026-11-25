@@ -5,6 +5,7 @@ export type StyleName = (typeof STYLE_NAMES)[number];
 
 /** Overlay id -> [title, swatch colour, on by default]. */
 export const OVERLAYS = {
+	paths: ['Paths and tracks (legal status)', '#2e7d32', true],
 	relief: ['Relief (hillshade + tints)', '#c4925a', true],
 	national_parks: ['National parks', '#2e7d32', true],
 	nnr: ['National Nature Reserves', '#d9591a', true],
@@ -44,6 +45,12 @@ class MapState {
 	cursor = $state.raw<Cursor | null>(null);
 	elevation = $state<number | null>(null);
 	zoom = $state(0);
+	/** False until a paths tileset exists (i.e. before the first import). */
+	hasPaths = $state(false);
+	/** Explore filter: show only ways that are rideable and unsealed. */
+	pathsUnpavedOnly = $state(false);
+	/** Set while dragging a waypoint or the route so the path tooltip does not flicker underneath. */
+	tooltipsSuppressed = $state(false);
 }
 
 export const mapState = new MapState();

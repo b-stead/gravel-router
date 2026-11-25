@@ -61,3 +61,27 @@ select {
 .maplibregl-ctrl-attrib {
 	font-size: 10px;
 }
+.path-popup {
+	pointer-events: none;
+}
+.path-popup .maplibregl-popup-content {
+	padding: 7px 10px;
+	font-size: 12px;
+}
+.path-tip .k {
+	display: inline-block;
+	min-width: 52px;
+	color: #6b716d;
+}
+.path-tip .status {
+	margin-top: 3px;
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+}
+.path-tip .status i {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	flex: none;
+}

@@ -83,9 +83,7 @@ impl Config {
     /// Load `path` if it exists (otherwise use defaults) and resolve every path to an absolute one.
     pub fn load(path: &Path) -> anyhow::Result<Self> {
         let mut cfg: Config = match std::fs::read_to_string(path) {
-            Ok(txt) => {
-                toml::from_str(&txt).map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?
-            }
+            Ok(txt) => toml::from_str(&txt).map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Config::default(),
             Err(e) => anyhow::bail!("{}: {e}", path.display()),
         };
