@@ -1,0 +1,49 @@
+import type { Map as MlMap } from 'maplibre-gl';
+
+export const STYLE_NAMES = ['Outdoor', 'Road', 'Light', 'Night'] as const;
+export type StyleName = (typeof STYLE_NAMES)[number];
+
+/** Overlay id -> [title, swatch colour, on by default]. */
+export const OVERLAYS = {
+	relief: ['Relief (hillshade + tints)', '#c4925a', true],
+	national_parks: ['National parks', '#2e7d32', true],
+	nnr: ['National Nature Reserves', '#d9591a', true],
+	boundaries: ['Country borders', '#5a5a5a', false]
+} as const satisfies Record<string, readonly [string, string, boolean]>;
+export type OverlayId = keyof typeof OVERLAYS;
+
+export interface PoiConfig {
+	title: string;
+	colour: string;
+	symbol?: 'pin' | 'wave' | 'bike';
+	size?: Record<string, number>;
+	label?: string;
+	label_colour?: string;
+	label_halo?: false | { colour?: string; width?: number };
+	priority?: number;
+}
+
+export interface Cursor {
+	lon: number;
+	lat: number;
+	easting: number;
+	northing: number;
+	gridRef: string;
+}
+
+class MapState {
+	map = $state.raw<MlMap | null>(null);
+	style = $state<StyleName>('Outdoor');
+	overlays = $state<Record<OverlayId, boolean>>(
+		Object.fromEntries(Object.entries(OVERLAYS).map(([k, v]) => [k, v[2]])) as Record<OverlayId, boolean>
+	);
+	poiConfig = $state.raw<Record<string, PoiConfig>>({});
+	poiOn = $state<Record<string, boolean>>({});
+	poiCount = $state<Record<string, number>>({});
+	status = $state('Loading…');
+	cursor = $state.raw<Cursor | null>(null);
+	elevation = $state<number | null>(null);
+	zoom = $state(0);
+}
+
+export const mapState = new MapState();

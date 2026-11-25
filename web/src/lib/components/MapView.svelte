@@ -1,0 +1,139 @@
+<script lang="ts">
+	import { Map as MlMap, AttributionControl, NavigationControl, Popup, ScaleControl, setWorkerUrl } from 'maplibre-gl';
+	// MapLibre 6 resolves its worker relative to its own module URL, which a bundled build does not
+	// preserve; have Vite bundle the worker (and the chunk it shares with the main thread) explicitly.
+	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+	import { onMount } from 'svelte';
+	import { elevationAt } from '#lib/api.ts';
+	import { gridRef, wgs84ToBng } from '#lib/map/bng.ts';
+	import { addOverlays, poiLayerId, popupLayers } from '#lib/map/overlays.ts';
+	import { mapState, type StyleName } from '#lib/map/state.svelte.ts';
+	import { loadStyle } from '#lib/map/style.ts';
+
+	setWorkerUrl(workerUrl);
+
+	let el: HTMLDivElement;
+
+	/** Switch base style; overlays are rebuilt by the `style.load` handler. */
+	async function applyStyle(map: MlMap, name: StyleName) {
+		mapState.status = `Loading ${name} style…`;
+		try {
+			map.setStyle(await loadStyle(name), { diff: false });
+		} catch (e) {
+			mapState.status = `Could not load the ${name} style: ${(e as Error).message}`;
+		}
+	}
+
+	function popupContent(props: Record<string, unknown>): HTMLElement {
+		const root = document.createElement('div');
+		const title = document.createElement('b');
+		title.textContent = String(props.name ?? props.name1 ?? 'Feature');
+		root.append(title);
+		for (const [k, v] of Object.entries(props)) {
+			if (k === 'name' || v === '' || v == null) continue;
+			const row = document.createElement('div');
+			row.textContent = `${k}: ${typeof v === 'number' ? v.toFixed(2) : v}`;
+			root.append(row);
+		}
+		return root;
+	}
+
+	onMount(() => {
+		const map = new MlMap({
+			container: el,
+			center: [-3.5, 55.3],
+			zoom: 5.3,
+			minZoom: 4,
+			maxZoom: 18,
+			hash: true,
+			attributionControl: false
+		});
+		map.addControl(new NavigationControl({ visualizePitch: true }), 'top-right');
+		map.addControl(new ScaleControl({ maxWidth: 160, unit: 'metric' }), 'bottom-right');
+		map.addControl(
+			new AttributionControl({
+				compact: true,
+				customAttribution: 'Paths © OpenStreetMap contributors · Relief: OS Terrain 50 · NNRs: Natural England / NatureScot / NRW · OGL v3'
+			}),
+			'bottom-right'
+		);
+
+		map.on('style.load', async () => {
+			await addOverlays(map);
+			for (const k of Object.keys(mapState.poiConfig)) {
+				const id = poiLayerId(k);
+				map.on('mouseenter', id, () => (map.getCanvas().style.cursor = 'pointer'));
+				map.on('mouseleave', id, () => (map.getCanvas().style.cursor = ''));
+			}
+			mapState.status = '';
+		});
+
+		map.on('click', (e) => {
+			const f = map.queryRenderedFeatures(e.point, { layers: popupLayers(map) })[0];
+			if (f) new Popup({ maxWidth: '320px' }).setLngLat(e.lngLat).setDOMContent(popupContent(f.properties)).addTo(map);
+		});
+
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let pending: AbortController | undefined;
+		map.on('mousemove', (ev) => {
+			const { lng, lat } = ev.lngLat;
+			const [easting, northing] = wgs84ToBng(lng, lat);
+			mapState.cursor = { lon: lng, lat, easting, northing, gridRef: gridRef(easting, northing) };
+			clearTimeout(timer);
+			timer = setTimeout(async () => {
+				pending?.abort();
+				pending = new AbortController();
+				try {
+					mapState.elevation = await elevationAt(lng, lat, pending.signal);
+				} catch {
+					/* aborted or server down: keep the last value */
+				}
+			}, 250);
+		});
+		map.on('mouseout', () => {
+			clearTimeout(timer);
+			mapState.cursor = null;
+			mapState.elevation = null;
+		});
+		const zoom = () => (mapState.zoom = map.getZoom());
+		map.on('zoom', zoom);
+		zoom();
+
+		const ro = new ResizeObserver(() => map.resize());
+		ro.observe(el);
+
+		mapState.map = map;
+		fetch('/tiles/zoomstack.json').then((r) => {
+			if (!r.ok) mapState.status = 'OS Zoomstack tiles not found — check zoomstack_mbtiles in config.toml.';
+		});
+		let current = mapState.style;
+		applyStyle(map, current);
+		const stop = $effect.root(() => {
+			$effect(() => {
+				const next = mapState.style;
+				if (next !== current) {
+					current = next;
+					applyStyle(map, next);
+				}
+			});
+		});
+
+		return () => {
+			stop();
+			clearTimeout(timer);
+			ro.disconnect();
+			mapState.map = null;
+			map.remove();
+		};
+	});
+</script>
+
+<div class="map" bind:this={el}></div>
+
+<style>
+	.map {
+		position: absolute;
+		inset: 0;
+		background: #cfe3f0;
+	}
+</style>

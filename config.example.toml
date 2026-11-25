@@ -1,0 +1,23 @@
+# Copy to config.toml to override. Every value shown is the default.
+host = "127.0.0.1"
+port = 8787
+
+# The earlier poster project; its assets are read in place, never copied.
+poster_root = "~/development/uk-map-poster"
+
+[paths]
+# relative to poster_root
+zoomstack_mbtiles = "data/OS_Open_Zoomstack.mbtiles"
+styles_dir = "viewer/styles"
+fonts_dir = "viewer/fonts"
+sprites_dir = "viewer/sprites"
+relief_dir = "viewer/tiles"
+geojson_dir = "viewer/data"
+poi_layers = "data/poi/layers.json"
+# relative to this file
+dem_bin = "data/dem.bin"
+graph_bin = "data/graph.bin"
+paths_mbtiles = "data/paths.mbtiles"
+routes_db = "data/routes.sqlite"
+profiles_dir = "profiles"
+web_dir = "web/build"

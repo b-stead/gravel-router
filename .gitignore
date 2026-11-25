@@ -1,0 +1,6 @@
+/target
+.DS_Store
+# generated data (graph, tiles, DEM grid, routes DB, OSM extract)
+/data/*
+!/data/.gitkeep
+/config.toml

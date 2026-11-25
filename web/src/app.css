@@ -1,0 +1,63 @@
+:root {
+	color-scheme: light dark;
+	--accent: #ff5a1f;
+	--ok: #2e7d32;
+	--uncertain: #d98e04;
+	--no: #8a8a8a;
+	--bg: #ffffff;
+	--bg-raised: rgba(255, 255, 255, 0.94);
+	--bg-sunken: #f2f3f1;
+	--fg: #1c1f1d;
+	--fg-muted: #6b716d;
+	--border: #dcdfdb;
+	--shadow: 0 1px 5px rgba(0, 0, 0, 0.3);
+	--radius: 6px;
+	--panel-w: 340px;
+	--font: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+	--mono: ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #1b1e1c;
+		--bg-raised: rgba(30, 33, 31, 0.94);
+		--bg-sunken: #131514;
+		--fg: #e8ebe8;
+		--fg-muted: #9aa19c;
+		--border: #353a36;
+		--shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+	}
+}
+html,
+body {
+	margin: 0;
+	height: 100%;
+	font: 13px/1.4 var(--font);
+	color: var(--fg);
+	background: var(--bg);
+}
+* {
+	box-sizing: border-box;
+}
+button,
+input,
+select {
+	font: inherit;
+	color: inherit;
+}
+.panel {
+	background: var(--bg-raised);
+	border-radius: var(--radius);
+	box-shadow: var(--shadow);
+}
+.maplibregl-popup-content {
+	font: 13px/1.4 var(--font);
+	padding: 10px 14px;
+	color: #1c1f1d;
+}
+.maplibregl-popup-content b {
+	display: block;
+	margin-bottom: 2px;
+}
+.maplibregl-ctrl-attrib {
+	font-size: 10px;
+}
